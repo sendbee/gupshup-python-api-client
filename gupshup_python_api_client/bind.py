@@ -3,6 +3,7 @@ import functools
 
 import requests
 from abc import ABCMeta
+from requests.structures import CaseInsensitiveDict
 from urllib.parse import urlencode
 
 from gupshup_python_api_client import constants
@@ -100,6 +101,10 @@ def bind_request(**request_data):
             }
 
             self._timeout = 15
+
+            # headers of the last HTTP response, exposed on
+            # RequestApiException (e.g. Retry-After on 429)
+            self.response_headers = {}
 
             self._set_parameters(*path_params, **query_params)
 
@@ -268,6 +273,7 @@ def bind_request(**request_data):
                 response = requests.get(
                     url, headers=self._headers(), timeout=self._timeout
                 )
+                self.response_headers = response.headers
 
                 self.debug.ok(
                     constants.DebugConst.QUERY_PARAMETERS,
@@ -312,6 +318,7 @@ def bind_request(**request_data):
                         url, data=payload, files=files,
                         headers=self._headers(), timeout=self._timeout
                     )
+                self.response_headers = response.headers
                 # class response:
                 #     text = '{"status":"success","template":{"category":' \
                 #            '"AUTO_REPLY","createdOn":1625843483030,"data":' \
@@ -380,7 +387,12 @@ def bind_request(**request_data):
                 self.debug.error(
                     constants.DebugConst.RESPONSE, f"""{response.raw_data}"""
                 )
-                raise RequestApiException(error_data)
+                exception = RequestApiException(error_data)
+                # set as attributes, not args: keeps str(exception) unchanged
+                exception.status_code = status_code
+                exception.headers = CaseInsensitiveDict(
+                    self.response_headers or {})
+                raise exception
             else:
                 self.debug.ok(constants.DebugConst.STATUS_CODE, status_code)
                 self.debug.ok(constants.DebugConst.RESPONSE, response.raw_data)
