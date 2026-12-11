@@ -8,7 +8,7 @@ def readme():
 
 setup(
     name='gupshup_python_api_client',
-    version='1.9.1',
+    version='1.10.0',
 
     description='Python client for Gupshup Public API',
     long_description=readme(),
